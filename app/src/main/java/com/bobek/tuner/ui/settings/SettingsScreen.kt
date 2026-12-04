@@ -22,23 +22,27 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,10 +51,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
@@ -60,6 +70,7 @@ import com.bobek.tuner.R
 import com.bobek.tuner.data.AppNightMode
 import com.bobek.tuner.ui.ComposeAppViewModel
 import com.bobek.tuner.ui.IAppViewModel
+import com.bobek.tuner.ui.NavigateBackButton
 import com.bobek.tuner.ui.theme.ColorSchemeChoice
 import com.bobek.tuner.ui.tunings.fullLabel
 import com.bobek.tuner.ui.tuner.ComposeTunerViewModel
@@ -68,16 +79,18 @@ import com.bobek.tuner.ui.tuner.ReferencePitchDialog
 
 private const val TAG = "SettingsScreen"
 
+/** Indents setting items so their text aligns with the section title next to the section icon. */
+private val SettingItemIndent = 40.dp
+
 @Composable
 @PreviewScreenSizes
-@OptIn(ExperimentalMaterial3Api::class)
 fun SettingsScreen(
     viewModel: IAppViewModel = ComposeAppViewModel(),
     tunerViewModel: ITunerViewModel = ComposeTunerViewModel(),
     onBackClick: () -> Unit = {},
     onTuningsClick: () -> Unit = {},
     onLicenseClick: () -> Unit = {},
-    onThirdPartyLicensesClick: () -> Unit = {}
+    onThirdPartyLicensesClick: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val nightMode by viewModel.getNightModeFlow().collectAsState()
@@ -91,130 +104,112 @@ fun SettingsScreen(
     var showColorSchemeDialog by rememberSaveable { mutableStateOf(false) }
     var showReferencePitchDialog by rememberSaveable { mutableStateOf(false) }
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.settings)) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.navigate_back)
-                        )
-                    }
-                }
+                navigationIcon = { NavigateBackButton(onClick = onBackClick) },
+                scrollBehavior = scrollBehavior,
             )
-        }
+        },
     ) { padding ->
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
+            modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
         ) {
             SettingsSection(
                 title = stringResource(R.string.tuner),
-                icon = {
-                    Icon(painter = painterResource(R.drawable.ic_tuner), contentDescription = null)
-                }
+                iconResourceId = R.drawable.ic_tuner,
             ) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.tuning)) },
-                    supportingContent = {
-                        Text(tuning?.fullLabel() ?: stringResource(R.string.tuning_chromatic))
-                    },
-                    modifier = Modifier.clickable { onTuningsClick() }
+                ClickableSettingItem(
+                    title = stringResource(R.string.tuning),
+                    summary = tuning?.fullLabel() ?: stringResource(R.string.tuning_chromatic),
+                    onClick = onTuningsClick,
                 )
 
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.reference_pitch)) },
-                    supportingContent = { Text(stringResource(R.string.reference_pitch_value, referencePitch)) },
-                    modifier = Modifier.clickable { showReferencePitchDialog = true }
+                ClickableSettingItem(
+                    title = stringResource(R.string.reference_pitch),
+                    summary = stringResource(R.string.reference_pitch_value, referencePitch),
+                    onClick = { showReferencePitchDialog = true },
                 )
 
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.solfege_notation)) },
-                    supportingContent = { Text(stringResource(R.string.solfege_notation_summary)) },
-                    trailingContent = {
-                        Switch(
-                            checked = solfegeNotation,
-                            onCheckedChange = { tunerViewModel.setSolfegeNotation(it) }
-                        )
-                    },
-                    modifier = Modifier.clickable { tunerViewModel.setSolfegeNotation(!solfegeNotation) }
+                SwitchSettingItem(
+                    title = stringResource(R.string.solfege_notation),
+                    summary = stringResource(R.string.solfege_notation_summary),
+                    checked = solfegeNotation,
+                    onCheckedChange = tunerViewModel::setSolfegeNotation,
                 )
             }
 
             HorizontalDivider()
             SettingsSection(
                 title = stringResource(R.string.display),
-                icon = {
-                    Icon(painter = painterResource(R.drawable.ic_display_settings), contentDescription = null)
-                }
+                iconResourceId = R.drawable.ic_display_settings,
             ) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.color_scheme)) },
-                    supportingContent = { Text(colorSchemeChoice.label()) },
-                    modifier = Modifier.clickable { showColorSchemeDialog = true }
+                ClickableSettingItem(
+                    title = stringResource(R.string.color_scheme),
+                    summary = colorSchemeChoice.label(),
+                    onClick = { showColorSchemeDialog = true },
                 )
 
                 // An Omarchy color scheme has its own light or dark mode, so night mode only applies to the system one.
                 val nightModeEnabled = colorSchemeChoice.palette == null
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.night_mode)) },
-                    supportingContent = {
-                        Text(
-                            if (nightModeEnabled) stringResource(nightMode.labelResourceId)
-                            else stringResource(R.string.night_mode_set_by_color_scheme)
-                        )
-                    },
-                    modifier = Modifier
-                        .alpha(if (nightModeEnabled) 1f else 0.5f)
-                        .clickable(enabled = nightModeEnabled) { showNightModeDialog = true }
+                ClickableSettingItem(
+                    title = stringResource(R.string.night_mode),
+                    summary =
+                        if (nightModeEnabled) {
+                            stringResource(nightMode.labelResourceId)
+                        } else {
+                            stringResource(R.string.night_mode_set_by_color_scheme)
+                        },
+                    onClick = { showNightModeDialog = true },
+                    enabled = nightModeEnabled,
                 )
             }
 
             HorizontalDivider()
             SettingsSection(
                 title = stringResource(R.string.about),
-                icon = {
-                    Icon(painter = painterResource(R.drawable.ic_help), contentDescription = null)
-                }
+                iconResourceId = R.drawable.ic_help,
             ) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.author)) },
-                    supportingContent = { Text(stringResource(R.string.author_name)) },
-                    modifier = Modifier.clickable {
+                ClickableSettingItem(
+                    title = stringResource(R.string.author),
+                    summary = stringResource(R.string.author_name),
+                    onClick = {
                         val intent = Intent(Intent.ACTION_VIEW, "mailto:philipp.bobek@mailbox.org".toUri())
                         context.startActivitySafely(intent)
-                    }
+                    },
                 )
 
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.license)) },
-                    supportingContent = { Text(stringResource(R.string.license_name)) },
-                    modifier = Modifier.clickable { onLicenseClick() }
+                ClickableSettingItem(
+                    title = stringResource(R.string.license),
+                    summary = stringResource(R.string.license_name),
+                    onClick = onLicenseClick,
                 )
 
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.third_party_licenses)) },
-                    supportingContent = { Text(stringResource(R.string.third_party_licenses_summary)) },
-                    modifier = Modifier.clickable { onThirdPartyLicensesClick() }
+                ClickableSettingItem(
+                    title = stringResource(R.string.third_party_licenses),
+                    summary = stringResource(R.string.third_party_licenses_summary),
+                    onClick = onThirdPartyLicensesClick,
                 )
 
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.source_code)) },
-                    supportingContent = { Text(stringResource(R.string.source_code_name)) },
-                    modifier = Modifier.clickable {
+                ClickableSettingItem(
+                    title = stringResource(R.string.source_code),
+                    summary = stringResource(R.string.source_code_name),
+                    onClick = {
                         val intent = Intent(Intent.ACTION_VIEW, "https://github.com/Kr0oked/Tuner".toUri())
                         context.startActivitySafely(intent)
-                    }
+                    },
                 )
 
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.version)) },
-                    supportingContent = { Text(BuildConfig.VERSION_NAME) }
-                )
+                    supportingContent = { Text(BuildConfig.VERSION_NAME) },
+                    contentPadding = settingItemContentPadding(),
+                ) {
+                    Text(stringResource(R.string.version))
+                }
             }
         }
     }
@@ -224,7 +219,7 @@ fun SettingsScreen(
             viewModel = viewModel,
             onDismiss = {
                 showNightModeDialog = false
-            }
+            },
         )
     }
 
@@ -233,14 +228,14 @@ fun SettingsScreen(
             SingleChoiceDialogState(
                 title = stringResource(R.string.color_scheme),
                 entries = ColorSchemeChoice.entries,
-                currentValue = colorScheme
+                currentValue = colorScheme,
             ),
             onValueSelected = { choice ->
                 viewModel.setColorScheme(choice.preferenceValue)
                 showColorSchemeDialog = false
             },
             onDismiss = { showColorSchemeDialog = false },
-            label = { it.label() }
+            label = { it.label() },
         )
     }
 
@@ -249,7 +244,7 @@ fun SettingsScreen(
             viewModel = tunerViewModel,
             onDismiss = {
                 showReferencePitchDialog = false
-            }
+            },
         )
     }
 }
@@ -257,26 +252,92 @@ fun SettingsScreen(
 @Composable
 private fun SettingsSection(
     title: String,
-    icon: @Composable () -> Unit,
-    content: @Composable () -> Unit
+    iconResourceId: Int,
+    content: @Composable () -> Unit,
 ) {
     Row(
         modifier = Modifier.padding(start = 16.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon()
-        ListItem(
-            headlineContent = {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-        )
+        Icon(painter = painterResource(iconResourceId), contentDescription = null)
+        ListItem {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLargeEmphasized,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
-    Column(modifier = Modifier.padding(start = 40.dp)) {
-        content()
+    content()
+}
+
+@Composable
+private fun settingItemContentPadding(): PaddingValues {
+    val layoutDirection = LocalLayoutDirection.current
+    val default = ListItemDefaults.ContentPadding
+    return PaddingValues(
+        start = default.calculateStartPadding(layoutDirection) + SettingItemIndent,
+        top = default.calculateTopPadding(),
+        end = default.calculateEndPadding(layoutDirection),
+        bottom = default.calculateBottomPadding(),
+    )
+}
+
+@Composable
+private fun SwitchSettingItem(
+    title: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    summary: String? = null,
+) {
+    // The checked/onCheckedChange ListItem overload announces itself as a checkbox and tints the item as selected while
+    // checked, so use the onClick overload with switch semantics instead.
+    ListItem(
+        onClick = { onCheckedChange(!checked) },
+        supportingContent = summary?.let { { Text(it) } },
+        trailingContent = {
+            Switch(
+                checked = checked,
+                onCheckedChange = null,
+                thumbContent =
+                    if (checked) {
+                        {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_check),
+                                contentDescription = null,
+                                modifier = Modifier.size(SwitchDefaults.IconSize),
+                            )
+                        }
+                    } else {
+                        null
+                    },
+            )
+        },
+        modifier =
+            Modifier.semantics {
+                role = Role.Switch
+                toggleableState = ToggleableState(checked)
+            },
+        contentPadding = settingItemContentPadding(),
+    ) {
+        Text(title)
+    }
+}
+
+@Composable
+private fun ClickableSettingItem(
+    title: String,
+    summary: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+) {
+    ListItem(
+        onClick = onClick,
+        enabled = enabled,
+        supportingContent = { Text(summary) },
+        contentPadding = settingItemContentPadding(),
+    ) {
+        Text(title)
     }
 }
 
@@ -292,7 +353,7 @@ private fun NightModeDialog(
         SingleChoiceDialogState(
             title = stringResource(R.string.night_mode),
             entries = AppNightMode.entries,
-            currentValue = nightMode.preferenceValue
+            currentValue = nightMode.preferenceValue,
         ),
         onValueSelected = { newValue ->
             viewModel.setNightMode(newValue)
@@ -300,7 +361,7 @@ private fun NightModeDialog(
         },
         onDismiss = {
             onDismiss()
-        }
+        },
     )
 }
 

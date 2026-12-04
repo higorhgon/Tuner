@@ -45,9 +45,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
@@ -300,6 +302,7 @@ private fun HeaderRow(
         }
         TextButton(
             onClick = onTuningsClick,
+            shapes = ButtonDefaults.shapes(),
             modifier = Modifier
                 .align(Alignment.Center)
                 .padding(horizontal = 52.dp)
@@ -338,7 +341,7 @@ private fun HeaderRow(
                 tooltip = { PlainTooltip { Text(settingsLabel) } },
                 state = rememberTooltipState()
             ) {
-                IconButton(onClick = onSettingsClick) {
+                IconButton(onClick = onSettingsClick, shapes = IconButtonDefaults.shapes()) {
                     Icon(
                         painter = painterResource(R.drawable.ic_settings),
                         contentDescription = settingsLabel,
@@ -402,7 +405,7 @@ private fun IdleContent(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(bottom = if (compact) 12.dp else 24.dp)
         )
-        Button(onClick = onGrantPermission) {
+        Button(onClick = onGrantPermission, shapes = ButtonDefaults.shapes()) {
             Text(stringResource(R.string.tuner_grant_permission))
         }
     }

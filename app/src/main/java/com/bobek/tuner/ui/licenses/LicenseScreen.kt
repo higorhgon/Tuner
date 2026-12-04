@@ -22,62 +22,52 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
-import com.bobek.tuner.R
+import com.bobek.tuner.ui.NavigateBackButton
 
 @Composable
 @PreviewScreenSizes
-@OptIn(ExperimentalMaterial3Api::class)
 fun LicenseScreen(
     @PreviewParameter(LicenseScreenStateProvider::class) state: LicenseScreenState,
-    onBackClick: () -> Unit = {}
+    onBackClick: () -> Unit = {},
 ) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            MediumFlexibleTopAppBar(
                 title = { Text(state.title) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.navigate_back)
-                        )
-                    }
-                }
+                navigationIcon = { NavigateBackButton(onClick = onBackClick) },
+                scrollBehavior = scrollBehavior,
             )
-        }
+        },
     ) { padding ->
         Text(
             text = state.licenseContent,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(16.dp)
-                .verticalScroll(rememberScrollState())
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(padding).padding(16.dp),
         )
     }
 }
 
 data class LicenseScreenState(
     val title: String,
-    val licenseContent: String
+    val licenseContent: String,
 )
 
 private class LicenseScreenStateProvider : PreviewParameterProvider<LicenseScreenState> {
-    override val values: Sequence<LicenseScreenState> = sequenceOf(
-        LicenseScreenState(title = "The license title", licenseContent = "The license content")
-    )
+    override val values: Sequence<LicenseScreenState> =
+        sequenceOf(
+            LicenseScreenState(title = "The license title", licenseContent = "The license content"),
+        )
 }

@@ -18,67 +18,59 @@
 
 package com.bobek.tuner.ui.licenses
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import com.bobek.tuner.R
+import com.bobek.tuner.ui.NavigateBackButton
 
 @Composable
 @PreviewScreenSizes
-@OptIn(ExperimentalMaterial3Api::class)
 fun ThirdPartyLicensesScreen(
     @PreviewParameter(ThirdPartyLicensesScreenStateProvider::class) libraryNames: List<String>,
     onBackClick: () -> Unit = {},
-    onLibraryClick: (String) -> Unit = {}
+    onLibraryClick: (String) -> Unit = {},
 ) {
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
+            LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.third_party_licenses)) },
-                navigationIcon = {
-                    IconButton(onClick = onBackClick) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = stringResource(R.string.navigate_back)
-                        )
-                    }
-                }
+                navigationIcon = { NavigateBackButton(onClick = onBackClick) },
+                scrollBehavior = scrollBehavior,
             )
-        }
+        },
     ) { padding ->
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
+            modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             items(libraryNames) { libraryName ->
-                ListItem(
-                    headlineContent = { Text(libraryName) },
-                    modifier = Modifier.clickable { onLibraryClick(libraryName) }
-                )
+                ListItem(onClick = { onLibraryClick(libraryName) }) {
+                    Text(libraryName)
+                }
             }
         }
     }
 }
 
 private class ThirdPartyLicensesScreenStateProvider : PreviewParameterProvider<List<String>> {
-    override val values: Sequence<List<String>> = sequenceOf(
-        listOf("Library A", "Library B", "Library C")
-    )
+    override val values: Sequence<List<String>> =
+        sequenceOf(
+            listOf("Library A", "Library B", "Library C"),
+        )
 }

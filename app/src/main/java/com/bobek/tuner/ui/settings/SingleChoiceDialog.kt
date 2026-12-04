@@ -19,28 +19,24 @@
 package com.bobek.tuner.ui.settings
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewParameter
 import androidx.compose.ui.tooling.preview.PreviewParameterProvider
-import androidx.compose.ui.unit.dp
 import com.bobek.tuner.data.AppNightMode
 import com.bobek.tuner.data.PreferenceChoice
 
@@ -50,48 +46,44 @@ fun <T : PreferenceChoice> SingleChoiceDialog(
     @PreviewParameter(SingleChoiceDialogStateProvider::class) state: SingleChoiceDialogState<T>,
     onValueSelected: (T) -> Unit = {},
     onDismiss: () -> Unit = {},
-    label: @Composable (T) -> String = { stringResource(it.labelResourceId) }
+    label: @Composable (T) -> String = { stringResource(it.labelResourceId) },
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(state.title) },
         text = {
             Column(
-                modifier = Modifier
-                    .selectableGroup()
-                    .verticalScroll(rememberScrollState())
+                modifier = Modifier.selectableGroup().verticalScroll(rememberScrollState()),
             ) {
                 state.entries.forEach { entry ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(56.dp)
-                            .selectable(
-                                selected = (entry.preferenceValue == state.currentValue),
-                                onClick = { onValueSelected(entry) },
-                                role = Role.RadioButton
-                            )
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    val selected = entry.preferenceValue == state.currentValue
+                    ListItem(
+                        selected = selected,
+                        onClick = { onValueSelected(entry) },
+                        leadingContent = { RadioButton(selected = selected, onClick = null) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                     ) {
-                        RadioButton(
-                            selected = (entry.preferenceValue == state.currentValue),
-                            onClick = null
-                        )
                         Text(
                             text = label(entry),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.padding(start = 16.dp)
+                            style =
+                                if (selected) {
+                                    MaterialTheme.typography.bodyLargeEmphasized
+                                } else {
+                                    MaterialTheme.typography.bodyLarge
+                                },
                         )
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
+            TextButton(
+                onClick = onDismiss,
+                shapes = ButtonDefaults.shapes(),
+            ) {
                 Text(stringResource(android.R.string.cancel))
             }
-        }
+        },
     )
 }
 
@@ -102,11 +94,12 @@ data class SingleChoiceDialogState<T : PreferenceChoice>(
 )
 
 private class SingleChoiceDialogStateProvider : PreviewParameterProvider<SingleChoiceDialogState<AppNightMode>> {
-    override val values: Sequence<SingleChoiceDialogState<AppNightMode>> = sequenceOf(
-        SingleChoiceDialogState(
-            title = "The title",
-            entries = AppNightMode.entries,
-            currentValue = AppNightMode.FOLLOW_SYSTEM.preferenceValue
+    override val values: Sequence<SingleChoiceDialogState<AppNightMode>> =
+        sequenceOf(
+            SingleChoiceDialogState(
+                title = "The title",
+                entries = AppNightMode.entries,
+                currentValue = AppNightMode.FOLLOW_SYSTEM.preferenceValue,
+            ),
         )
-    )
 }
